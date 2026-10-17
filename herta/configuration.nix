@@ -16,6 +16,7 @@
     ./applications/caddy.nix
     ./applications/incus.nix
     ./applications/auth.nix
+    ./applications/mdns.nix
     ../lib/base.nix
   ];
 

@@ -96,6 +96,28 @@ in
     "d /data/.homeassistant 0750 hass hass"
   ];
 
+  # Matter-over-Thread support for Home Assistant.
+  #
+  # The IKEA DIRIGERA hub on the main LAN is the Thread border router and
+  # exposes its devices to Home Assistant as a Matter bridge, so this
+  # container needs no 802.15.4 radio or OpenThread stack - the Matter
+  # server only requires normal IP reachability (firefly already has that
+  # via herta/jingliu).
+  #
+  # The service binds to loopback only (defaults: 127.0.0.1:5580); HA runs in
+  # this same container and connects over localhost, so no firewall changes
+  # are needed.
+  services.matterjs-server = {
+    enable = true;
+    extraArgs = [ "--primary-interface=eth0" ];
+  };
+
+  services.avahi = {
+    enable = true;
+    nssmdns6 = true;
+    openFirewall = true;
+  };
+
   services.caddy = {
     enable = true;
     package = pkgs.caddy;

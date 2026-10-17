@@ -63,10 +63,15 @@ in
         client_id = oidcClientId;
         discovery_url = "https://oidc.herta.arvinderd.com/.well-known/openid-configuration";
         display_name = "Pocket ID";
-        # Optional: grant HA admin rights to members of a Pocket ID group.
-        # roles = {
-        #   admin = "ha_admins";
-        # };
+        claims = {
+          display_name = "display_name";
+          username = "preferred_username";
+          groups = "groups";
+        };
+        roles = {
+          admin = "ha_admins";
+          user = "ha_users";
+        };
       };
       # NOTE: As of HA 2026.x, the `http:` YAML config is migrated into the
       # storage-based config (/data/.storage/http) exactly once and ignored on

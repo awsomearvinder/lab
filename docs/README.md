@@ -32,6 +32,11 @@ This host is my physical server. It runs `incus` for it's hypervisor, and provid
 SSO through `pocket-id` and `lldap`. There's a bit of manual config needed here
 to setup the admin account, as well as connect incus to the oidc provider.
 
+# Firefly
+This container runs Home Assistant (behind Caddy at `home.firefly.arvinderd.com`)
+and can authenticate users via SSO against the `pocket-id` instance on herta.
+See [firefly.md](./firefly.md) for the setup details.
+
 # Incus containers / VMs
 These are configured through NixOS. You just import
 `${nixpkgs}/nixos/moduels/virtualisation/lxc-container.nix`, and as a result you can

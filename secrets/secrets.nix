@@ -8,9 +8,11 @@ let
   seele = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFTQTyPhHpa6vZmldpUFPyli1PUJ6CyFbWctViRpPxy8 bender@desktop";
   akivili = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF4aceVn6ROH2DXNwIboSm1+k+xAgFuYwsSjwz8ugUec bender@desktop";
   anaxa = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJS3jNiYzD1ZwuEV6r1CR+HlxikG2rHAwTFJFvtPGjG0 bender@desktop";
+  firefly = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIoIW7oY/cnrRy3ww1OfMmD4xjTOrhGcGOiFDZRvU4aa bender@desktop";
 in
 {
   "oinkKeyFile.age".publicKeys = [
+    firefly
     anaxa
     akivili
     seele
@@ -21,6 +23,7 @@ in
     bronya
   ];
   "oinkSecretKeyFile.age".publicKeys = [
+    firefly
     anaxa
     akivili
     seele

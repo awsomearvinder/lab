@@ -35,6 +35,15 @@
         ];
       };
 
+      nixosConfigurations.firefly = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          ./lib/base.nix
+          "${nixpkgs}/nixos/modules/virtualisation/lxc-container.nix"
+          ./firefly/configuration.nix
+          agenix.nixosModules.default
+        ];
+      };
       nixosConfigurations.anaxa = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [

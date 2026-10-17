@@ -96,3 +96,58 @@ addresses for IPv6 and push out addresses to porkbun. This uses oink, and is aut
 configured by `lib/ddns.nix`. In order for it to work, make sure the host can decrypt
 the oink secrets in the `secrets/` folder, by modifying `secrets.nix`. You'll also
 have to run `nix run github:ryantm/agenix -- -r` after to rekey the files.
+
+# Keeping dependencies up to date.
+
+There are two kinds of pinned dependencies here, and each has its own automation.
+
+## Flake inputs (`flake.lock`)
+
+The flake inputs (nixpkgs, agenix, proxmox-nixos, ...) are bumped weekly by
+`.github/workflows/flake-bump.yaml`, which runs `nix flake update` and opens a PR
+against the resulting `flake.lock` change. 
+
+## Pinned derivations (e.g. firefly's `hass-oidc-auth`)
+
+Some things aren't flake inputs — they're inline `pkgs.fetchFromGitHub` pins inside
+configurations, like the OIDC auth component for Home Assistant on firefly. These are
+bumped by `.github/workflows/derivation-bump.yaml`, which uses
+[nix-update](https://github.com/Mic92/nix-update): it checks each package's upstream
+for a newer stable release and, when there is one, rewrites the `rev` and recomputes
+the fixed hash before opening a PR.
+
+To opt a derivation in, three small things:
+
+1. Put the derivation in its own file under `pkgs/` (e.g. `pkgs/hass-oidc-auth.nix`).
+   This keeps it importable from configurations *and* nix-update's per-file
+   search-and-replace safe — it does naive text substitution, so files with multiple
+   packages can confuse it.
+2. Import it wherever you need it, e.g. `firefly/configuration.nix`:
+
+   ```nix
+   hassOidcAuth = import ../pkgs/hass-oidc-auth.nix { inherit pkgs; };
+   ```
+
+3. Expose it under the flake's `packages` output — that attribute set is exactly the
+   list the bump workflow iterates over:
+
+   ```nix
+   packages.${system} = {
+     hass-oidc-auth = import ./pkgs/hass-oidc-auth.nix { inherit pkgs; };
+   };
+   ```
+
+To run the bump manually, instead of waiting for the weekly schedule:
+
+```bash
+just update-derivations
+```
+
+It loops over everything under `packages`, runs `nix-update --flake` on each, and
+leaves the changes in your working tree so you can review with `git diff` before
+committing or opening a PR. Derivations pinned to a specific commit (rather than a
+version tag) are skipped by nix-update's release detection — bump those by hand.
+
+A note on reviews: CI currently only builds jingliu, so an automated bump PR won't be
+validated for other hosts. The diff is usually two lines (`rev` + `hash`), and the
+changelog of the upstream release tells you whether anything behavioural changed.

@@ -7,35 +7,8 @@
 
 let
   # OpenID Connect / SSO auth provider for the Home Assistant login screen.
-  # Pinned to release v1.4.0 (supports HA 2026.11's provider hook). Installed
-  # declaratively via services.home-assistant.customComponents -- no HACS
-  # needed; activation symlinks it into /data/custom_components/.
-  hassOidcAuth = pkgs.stdenvNoCC.mkDerivation {
-    pname = "hass-oidc-auth";
-    version = "1.4.0";
-
-    src = pkgs.fetchFromGitHub {
-      owner = "christiaangoossens";
-      repo = "hass-oidc-auth";
-      rev = "v1.4.0";
-      hash = "sha256-4Rr4v9vju8AEXqEB/J3O0hdcPqsHMhIOMUp0g6BHhE8=";
-    };
-
-    installPhase = ''
-      runHook preInstall
-      mkdir -p "$out"
-      cp -r custom_components/auth_oidc "$out/"
-      runHook postInstall
-    '';
-
-    # Marks this derivation as acceptable for services.home-assistant.customComponents,
-    # which expects entries to expose `domain` and `propagatedBuildInputs`.
-    passthru = {
-      isHomeAssistantComponent = true;
-      domain = "auth_oidc";
-      propagatedBuildInputs = [ ];
-    };
-  };
+  # Defined in pkgs/hass-oidc-auth.nix so CI (nix-update) can find and bump it.
+  hassOidcAuth = import ../pkgs/hass-oidc-auth.nix { inherit pkgs; };
 
   # Client ID of the "Home Assistant" OIDC client in Pocket ID on herta.
   oidcClientId = "38299bfb-1ccb-41d8-847e-eaa63c3ec74a";

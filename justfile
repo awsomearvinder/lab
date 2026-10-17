@@ -132,3 +132,16 @@ build_image HOST:
 
 deploy_tf:
     tofu apply
+
+# Manually bump every derivation exposed under flake `packages` to the latest
+# upstream release (what .github/workflows/derivation-bump.yaml does weekly).
+update-derivations:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    attrs=$(nix eval .#packages.x86_64-linux \
+        --apply 'ps: builtins.concatStringsSep " " (builtins.attrNames ps)')
+    for attr in $attrs; do
+        echo ">> $attr"
+        nix run nixpkgs#nix-update -- "$attr" --flake \
+            || echo "warning: nix-update failed for $attr" >&2
+    done

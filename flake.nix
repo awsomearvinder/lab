@@ -24,6 +24,14 @@
     in
     {
 
+      # Packages here are opt-in for automated version bumps: the
+      # derivation-bump workflow runs `nix-update --flake` over every one and
+      # opens a PR when a newer upstream release exists. Keep one derivation
+      # per file (pkgs/<name>.nix) so nix-update's search-and-replace stays safe.
+      packages.${system} = {
+        hass-oidc-auth = import ./pkgs/hass-oidc-auth.nix { inherit pkgs; };
+      };
+
       devShells.${system}.default = pkgs.mkShell {
         packages = [
           pkgs.opentofu

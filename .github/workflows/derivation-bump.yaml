@@ -1,0 +1,34 @@
+on:
+  schedule:
+    - cron: "0 13 * * 3" # weekly, Wednesday noon UTC
+  workflow_dispatch: {}
+jobs:
+  bump-derivations:
+    name: "bump pinned derivations"
+    runs-on: "ubuntu-latest"
+    steps:
+      - uses: "actions/checkout@v6"
+      - uses: "DeterminateSystems/nix-installer-action@v21"
+      # The bump loop lives in the justfile (`just update-derivations`), so a
+      # local run and CI stay byte-identical. nix-update checks every package
+      # under flake `packages` against its upstream's latest stable release,
+      # rewrites the rev and recomputes the fetchFromGitHub hash in place.
+      - name: "update with nix-update"
+        run: "nix run nixpkgs#just -- update-derivations"
+      - name: "make PR"
+        uses: "peter-evans/create-pull-request@v8"
+        with:
+          base: "master"
+          branch: "derivation-bumps"
+          commit-message: "chore(deps): bump pinned derivations"
+          title: "chore(deps): bump pinned derivations"
+          body: |
+            Automated update by [nix-update](https://github.com/Mic92/nix-update).
+
+            Bumps `fetchFromGitHub` pins exposed under flake `packages` to their
+            latest stable upstream release and recomputes the fixed hash. Review
+            the changelog before merging; CI currently builds only jingliu, so
+            verify affected configurations manually where relevant.
+    permissions:
+      contents: "write"
+      pull-requests: "write"

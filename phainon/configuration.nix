@@ -93,7 +93,7 @@
       WHITELIST = "John_Benber,xXScam42069Xx,IMM3RSIVE,9rtyt,Geigus,ssommerai,sekahauwu,KattmannPlayzz,Oohaha1,WalkEmDownBilly";
       OPS = "John_Benber";
       CF_SLUG = "integrated-minecraft";
-      CF_FILE_ID = "7926313";
+      CF_FILE_ID = "9279569";
       CF_API_KEY_FILE = "/cf.key";
       CF_FORCE_INCLUDE_MODS = "particular-reforged,status-effect-bars-reforged";
       CF_FORCE_SYNCHRONIZE = "TRUE";

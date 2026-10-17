@@ -7,6 +7,8 @@
 let
   proxy_mapping = {
     "video" = "video.seele";
+    "shelf" = "shelf.anaxa";
+    "books" = "books.anaxa";
   };
 in
 {

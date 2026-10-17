@@ -35,6 +35,15 @@
         ];
       };
 
+      nixosConfigurations.anaxa = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        modules = [
+          ./lib/base.nix
+          "${nixpkgs}/nixos/modules/virtualisation/lxc-container.nix"
+          ./anaxa/configuration.nix
+          agenix.nixosModules.default
+        ];
+      };
       nixosConfigurations.akivili = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [

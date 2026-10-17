@@ -34,6 +34,12 @@ in
   };
   systemd.network.enable = true;
 
+  systemd.network.netdevs.management_vlan = {
+    netdevConfig.Name = "vlan0-omada";
+    netdevConfig.Kind = "vlan";
+    vlanConfig.Id = 100;
+  };
+
   systemd.network.networks."0-wan" = {
     matchConfig.Name = "${wanInterface}";
     networkConfig.DHCP = "ipv4";
@@ -56,6 +62,9 @@ in
     networkConfig.ConfigureWithoutCarrier = true;
     networkConfig.IPv6SendRA = false;
     networkConfig.DNS = "${jingliuIp}";
+    networkConfig.VLAN = [
+      config.systemd.network.netdevs.management_vlan.netdevConfig.Name
+    ];
     ipv6Prefixes = [
       {
         AddressAutoconfiguration = true;
@@ -75,6 +84,16 @@ in
     # 1-100 is reserved.
     dhcpServerConfig.PoolSize = 99;
     dhcpPrefixDelegationConfig.SubnetId = 0;
+  };
+  systemd.network.networks."50-omada" = {
+    matchConfig.Name = config.systemd.network.netdevs.management_vlan.netdevConfig.Name;
+    networkConfig = {
+      Address = "10.120.4.1/24";
+    };
+    networkConfig.DHCPServer = true;
+    dhcpServerConfig.SendOption = "138:ipv4address:${omadaController}";
+    dhcpServerConfig.EmitDNS = "yes";
+    dhcpServerConfig.DNS = "${jingliuIp}";
   };
   systemd.network.networks."20-eno4" = {
     matchConfig.Name = "eno4";
@@ -191,6 +210,8 @@ in
             iifname $INTERNAL oifname "podman0" counter accept
             ip daddr ${hertaIp} accept
             ip daddr 10.120.3.0/24 accept
+
+            iifname "${config.systemd.network.netdevs.management_vlan.netdevConfig.Name}" ip daddr ${omadaController} counter accept
             meta l4proto icmp accept
             counter
        }

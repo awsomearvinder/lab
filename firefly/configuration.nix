@@ -21,8 +21,6 @@ in
 
   # Enable DDNS for the firefly container.
   custom.ddns.enable = true;
-  custom.wireguard.provides = [ ];
-  custom.wireguard.requires = [ ];
 
   networking.hostName = "firefly";
 

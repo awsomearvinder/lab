@@ -40,6 +40,7 @@
           pkgs.just
           pkgs.squashfsTools
           pkgs.dotenvx
+          pkgs.wireguard-tools
           agenix.outputs.packages.${system}.agenix
         ];
       };

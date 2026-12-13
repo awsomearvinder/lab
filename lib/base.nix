@@ -2,6 +2,7 @@
 {
   imports = [
     ./ddns.nix
+    ./wireguard.nix
   ];
 
   users.users.root.openssh.authorizedKeys.keys = [

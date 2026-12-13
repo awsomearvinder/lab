@@ -25,6 +25,43 @@ screen offers both; `?skip_oidc_redirect=true` goes straight to it). Group-based
 admin mapping and user-linking options are documented in the component's docs and
 can be enabled under `auth_oidc.features` / `auth_oidc.roles`.
 
+## PyScript
+
+[PyScript](https://github.com/custom-components/pyscript) (the HACS custom
+integration, *not* pyscript.net the web framework) lets you write Home
+Assistant triggers and automations in plain Python: state is bound to ordinary
+variables, HA services are callable as functions, and functions can be
+decorated with time/state/event triggers. It's pinned declaratively in
+`pkgs/pyscript.nix` (currently release `3.0.1`, which supports HA 2026.5+;
+this container runs HA 2026.11) and installed through
+`services.home-assistant.customComponents`, exactly like `hass-oidc-auth`.
+
+Runtime dependencies: the component's `manifest.json` declares
+`croniter>=6.0.0` and `watchdog>=6.0.0`; since HA runs with `--skip-pip`, they
+are added via `services.home-assistant.extraPackages` in
+`firefly/configuration.nix`. `aiohttp` (used by the webhook decorator) is
+already an HA core dependency, so it needs no extra pin.
+
+Configuration and scripts:
+
+- Settings live under `pyscript:` in `services.home-assistant.config`:
+  `allow_all_imports = false` keeps upstream's restrictive import policy (only
+  a whitelist of modules — `datetime`, `math`, `json`, `statistics`, … — can be
+  imported by scripts), and `hass_is_global = false` matches the default. Both
+  are set explicitly in `firefly/configuration.nix` so the policy is visible.
+- Upstream loads every `*.py` under `<config>/pyscript`, which on this host is
+  `/data/pyscript`. The example scripts live version-controlled in
+  `firefly/pyscript/` and are copied into `/data/pyscript` on every HA start by
+  an `ExecStartPre` rule in `firefly/configuration.nix`.
+- The optional Jupyter kernel (`hass-pyscript-jupyter`) is deliberately not
+  installed; enabling it would need an extra component plus an admin long-lived
+  access token, and its traffic is unencrypted (see the 3.0.1 release notes).
+
+No one-time manual steps: unlike the OIDC client registration above, PyScript
+needs no external account or UI click — everything lands with `just deploy
+firefly`. After deploying, the `pyscript.hello_world` service from
+`firefly/pyscript/hello.py` shows up under Developer tools -> Actions.
+
 ## Matter over Thread
 
 Matter support runs via [`services.matterjs-server`](https://search.nixos.org/options?query=services.matterjs-server)

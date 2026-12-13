@@ -30,6 +30,7 @@
       # per file (pkgs/<name>.nix) so nix-update's search-and-replace stays safe.
       packages.${system} = {
         hass-oidc-auth = import ./pkgs/hass-oidc-auth.nix { inherit pkgs; };
+        pyscript = import ./pkgs/pyscript.nix { inherit pkgs; };
       };
 
       devShells.${system}.default = pkgs.mkShell {

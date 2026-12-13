@@ -10,6 +10,10 @@ let
   # Defined in pkgs/hass-oidc-auth.nix so CI (nix-update) can find and bump it.
   hassOidcAuth = import ../pkgs/hass-oidc-auth.nix { inherit pkgs; };
 
+  # Python scripting for Home Assistant (custom-components/pyscript, not
+  # pyscript.net). Defined in pkgs/pyscript.nix so CI (nix-update) can bump it.
+  pyscript = import ../pkgs/pyscript.nix { inherit pkgs; };
+
   # Client ID of the "Home Assistant" OIDC client in Pocket ID on herta.
   oidcClientId = "38299bfb-1ccb-41d8-847e-eaa63c3ec74a";
 in
@@ -30,12 +34,20 @@ in
   # Home Assistant Core configuration.
   services.home-assistant = {
     enable = true;
-    customComponents = [ hassOidcAuth ];
-    # Runtime requirements of auth_oidc (HA runs with --skip-pip, so these
-    # must be present in the Python environment up front).
+    customComponents = [
+      hassOidcAuth
+      pyscript
+    ];
+    # Runtime requirements of auth_oidc and pyscript (HA runs with --skip-pip,
+    # so these must be present in the Python environment up front). The pyscript
+    # ones come from its manifest.json: croniter for cron-based time triggers,
+    # watchdog for script auto-reload. aiohttp is imported by pyscript's webhook
+    # decorator but is already an HA core dependency, so it needs no pin here.
     extraPackages = ps: [
-      ps.joserfc
-      ps.aiofiles
+      ps.joserfc # auth_oidc
+      ps.aiofiles # auth_oidc
+      ps.croniter # pyscript
+      ps.watchdog # pyscript
     ];
     config = {
       homeassistant = {
@@ -71,6 +83,20 @@ in
           user = "ha_users";
         };
       };
+      # PyScript Python scripting (https://github.com/custom-components/pyscript):
+      # write triggers/automations in plain Python. Scripts live in
+      # <config>/pyscript (= /data/pyscript here); firefly/pyscript/ in this repo
+      # is copied there on every HA start -- see the ExecStartPre rule under
+      # systemd.services.home-assistant. Both options are upstream's defaults,
+      # set explicitly so the policy is visible: with allow_all_imports false only
+      # a small whitelist of modules (datetime, math, json, statistics, ...; see
+      # ALLOWED_IMPORTS in the component's const.py) may be imported by scripts,
+      # and hass is not exposed as a Python global. The optional Jupyter kernel
+      # (hass-pyscript-jupyter) is deliberately not installed here.
+      pyscript = {
+        allow_all_imports = false;
+        hass_is_global = false;
+      };
       # NOTE: As of HA 2026.x, the `http:` YAML config is migrated into the
       # storage-based config (/data/.storage/http) exactly once and ignored on
       # every subsequent boot. This block therefore only takes effect on a
@@ -92,6 +118,13 @@ in
   systemd.tmpfiles.rules = [
     "d /data 0755 hass hass"
     "d /data/.homeassistant 0750 hass hass"
+  ];
+
+  # Copy the PyScript scripts from firefly/pyscript/ into
+  # <config>/pyscript (upstream pyscript loads every *.py in that folder) on
+  # every Home Assistant start, so adding a script is just a commit + deploy.
+  systemd.services.home-assistant.serviceConfig.ExecStartPre = [
+    "${pkgs.coreutils}/bin/ln -s ${./pyscript} /data/pyscript"
   ];
 
   # Matter-over-Thread support for Home Assistant.

@@ -150,6 +150,131 @@ build_image HOST:
 
     mv "$workdir/nixos-lxc-image-x86_64-linux.{{ HOST }}-build.squashfs" build/
 
+# Update every machine defined in this flake: hosts are derived from
+# nixosConfigurations at runtime, each classified by
+# `nix eval .#nixosConfigurations.<host>.config.boot.isContainer --json`
+# (--raw cannot print booleans); the lxc-container module sets
+# boot.isContainer = true, so LXC containers go to `just build_image <host>`
+# and everything else to `just deploy <host>`. A failing host does not stop
+# the others; this recipe exits non-zero if any host failed.
+# Pass host names to update only those. just recipe parameters are
+# positional (no key=value named arguments in this just version), so the
+# dry run is a flag instead:
+# Usage: just update-all [--dry] [HOST ...] — --dry prints the plan only
+[arg("dry", long, value="true", help="print the planned action per host; execute nothing")]
+update-all dry="false" *HOSTS:
+    #!/usr/bin/env bash
+    set -uo pipefail
+
+    err() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; }
+    log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+
+    # just passes the --dry flag as "true"; the parameter default is "false".
+    DRY=0
+    if [[ "{{ dry }}" == "true" ]]; then
+        DRY=1
+    fi
+
+    # Optional host filter: only the named hosts are processed.
+    FILTERED=()
+    read -r -a FILTERED <<< "{{ HOSTS }}"
+
+    # Derive the host list dynamically from the flake (never hardcoded).
+    log "Listing nixosConfigurations from the flake..."
+    ALL_HOSTS=()
+    read -r -a ALL_HOSTS <<< "$(nix eval .#nixosConfigurations \
+        --apply 'ps: builtins.concatStringsSep " " (builtins.attrNames ps)' --raw)"
+    if [[ ${#ALL_HOSTS[@]} -eq 0 ]]; then
+        err "flake defines no nixosConfigurations"
+        exit 1
+    fi
+
+    if [[ ${#FILTERED[@]} -gt 0 ]]; then
+        HOSTS=()
+        for h in "${FILTERED[@]}"; do
+            known=0
+            for a in "${ALL_HOSTS[@]}"; do
+                [[ "$a" == "$h" ]] && known=1
+            done
+            if [[ $known -eq 1 ]]; then
+                HOSTS+=("$h")
+            else
+                err "'$h' is not a nixosConfiguration in this flake"
+                exit 2
+            fi
+        done
+    else
+        HOSTS=("${ALL_HOSTS[@]}")
+    fi
+
+    if (( DRY )); then
+        log "DRY RUN: printing the planned action per host; nothing will be executed"
+    fi
+
+    SUCCEEDED=()
+    FAILED=()
+    for host in "${HOSTS[@]}"; do
+        log "[$host] classifying: nix eval .#nixosConfigurations.$host.config.boot.isContainer --json"
+        if ! is_container="$(nix eval ".#nixosConfigurations.$host.config.boot.isContainer" --json)"; then
+            err "[$host] classification failed (eval error above); skipping"
+            FAILED+=("$host")
+            continue
+        fi
+        case "$is_container" in
+            true)  action=build_image; desc="LXC container (boot.isContainer=true)" ;;
+            false) action=deploy;      desc="not an LXC container (boot.isContainer=false)" ;;
+            *)
+                err "[$host] unexpected boot.isContainer value: $is_container"
+                FAILED+=("$host")
+                continue
+                ;;
+        esac
+
+        log "[$host] $desc -> planned action: just $action $host"
+        if (( DRY )); then
+            log "[$host] dry-run: would run 'just $action $host' (not executing)"
+            SUCCEEDED+=("$host")
+            continue
+        fi
+
+        log "[$host] running: just $action $host"
+        if just "$action" "$host"; then
+            log "[$host] done"
+            SUCCEEDED+=("$host")
+        else
+            err "[$host] 'just $action $host' FAILED"
+            FAILED+=("$host")
+        fi
+    done
+
+    # Summary; the exit code reports whether anything went wrong.
+    log "summary (${#HOSTS[@]} host(s), dry-run=$DRY)"
+    for h in "${SUCCEEDED[@]}"; do
+        if (( DRY )); then
+            log "  planned: $h"
+        else
+            log "  ok:      $h"
+        fi
+    done
+    if [[ ${#FAILED[@]} -gt 0 ]]; then
+        for h in "${FAILED[@]}"; do
+            err "  FAILED:  $h"
+        done
+        err "${#FAILED[@]} of ${#HOSTS[@]} host(s) failed"
+        exit 1
+    fi
+    if (( DRY )); then
+        log "dry run complete; no changes were made"
+    else
+        log "all ${#HOSTS[@]} host(s) updated successfully"
+    fi
+
+    if (( DRY )); then
+        tofu plan
+    else
+        tofu apply -y
+    fi
+
 deploy_tf:
     tofu apply
 

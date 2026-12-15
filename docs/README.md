@@ -32,6 +32,26 @@ This host is my physical server. It runs `incus` for it's hypervisor, and provid
 SSO through `pocket-id` and `lldap`. There's a bit of manual config needed here
 to setup the admin account, as well as connect incus to the oidc provider.
 
+It also runs the central logging stack: `Loki` for log storage and `Grafana`
+for querying and dashboards, served at `https://grafana.herta.arvinderd.com`
+through caddy. Both are configured by `lib/logging.nix` under the
+`custom.logging` options.
+
+# Logging
+Every host (and incus container) imports `lib/base.nix`, which imports
+`lib/logging.nix`. By default each host runs an `alloy` client that tails its
+own journald and pushes to Loki on herta at
+`http://loki.herta.arvinderd.com:3100` — the ddns wildcard record makes that
+hostname resolve everywhere, so no DNS changes are needed. The client can be turned off per host with
+`custom.logging.client.enable = false`, and the push target overridden with
+`custom.logging.client.pushUrl`.
+
+The server side is enabled only on herta (`custom.logging.server.enable =
+true`). It stores logs on disk with a 30 day retention (`custom.logging.server.retention`),
+and Grafana gets its admin password and secret key from agenix
+(`secrets/grafana_admin_password.age` and `secrets/grafana_secret_key.age`,
+encrypted to bender and herta). If you add a new host key that needs to read
+those secrets, rekey with `agenix --rekey`.
 # Firefly
 This container runs Home Assistant (behind Caddy at `home.firefly.arvinderd.com`)
 and can authenticate users via SSO against the `pocket-id` instance on herta.

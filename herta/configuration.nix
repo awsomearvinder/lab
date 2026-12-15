@@ -20,6 +20,9 @@
     ../lib/base.nix
   ];
 
+  # Central log server: Loki + Grafana.
+  custom.logging.server.enable = true;
+
   nix.settings.trusted-users = [
     "root"
     "@wheel"

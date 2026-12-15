@@ -81,4 +81,12 @@ in
     bender
     anaxa
   ];
+  "grafana_admin_password.age".publicKeys = [
+    bender
+    herta
+  ];
+  "grafana_secret_key.age".publicKeys = [
+    bender
+    herta
+  ];
 }

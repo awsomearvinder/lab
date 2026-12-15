@@ -58,6 +58,7 @@ in
       ps.watchdog # pyscript
     ];
     config = {
+      mobile_app = { };
       homeassistant = {
         external_url = "https://home.firefly.arvinderd.com";
         internal_url = "http://10.120.3.7:8123";

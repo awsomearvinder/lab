@@ -89,4 +89,40 @@ in
     bender
     herta
   ];
+  "wireguard/jingliu.age".publicKeys = [
+    bender
+    jingliu
+  ];
+  "wireguard/herta.age".publicKeys = [
+    bender
+    herta
+  ];
+  "wireguard/phainon.age".publicKeys = [
+    bender
+    phainon
+  ];
+  "wireguard/bronya.age".publicKeys = [
+    bender
+    bronya
+  ];
+  "wireguard/firefly.age".publicKeys = [
+    bender
+    firefly
+  ];
+  "wireguard/anaxa.age".publicKeys = [
+    bender
+    anaxa
+  ];
+  "wireguard/akivili.age".publicKeys = [
+    bender
+    akivili
+  ];
+  "wireguard/seele.age".publicKeys = [
+    bender
+    seele
+  ];
+  "wireguard/loki.age".publicKeys = [
+    bender
+    herta
+  ];
 }

@@ -1,1 +1,42 @@
-[]
+[
+    {
+        "address": 1,
+        "host": "jingliu",
+        "publicKey": "wanJD+lUAbq+5qr/juLgd50uSnTJMBVo3d+dHOPCLFM="
+    },
+    {
+        "address": 2,
+        "host": "herta",
+        "publicKey": "oFBP39kNsztyRI58CtckybmF1inC10lGhZZuUcePBnQ="
+    },
+    {
+        "address": 3,
+        "host": "phainon",
+        "publicKey": "cI0GLeVKjZExR7+gv+SLvsMtwWEyTa3TAaon7XzBoxI="
+    },
+    {
+        "address": 4,
+        "host": "bronya",
+        "publicKey": "nQQz6dQjR2yMlgO46dzNhpn+E7UUtdpk6AD7w/EjjhM="
+    },
+    {
+        "address": 5,
+        "host": "firefly",
+        "publicKey": "JizNZ/eAB5h9C41o18kDZp66nedZPl17i6OoEdRAeA4="
+    },
+    {
+        "address": 6,
+        "host": "anaxa",
+        "publicKey": "fGCEQnfGYl/wHOtSvgIPAyJDzire/NTq406+hlkmUhY="
+    },
+    {
+        "address": 7,
+        "host": "akivili",
+        "publicKey": "3uIgL7KaQUXzubRSDEvRM7B0UEEwds6Wv2nLSsX52Ww="
+    },
+    {
+        "address": 8,
+        "host": "seele",
+        "publicKey": "gV22yR8z8CP88Pu0VLmIViQcjM6kLWDV51DxQvvBIyE="
+    }
+]

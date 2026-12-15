@@ -5,9 +5,17 @@ let
   # Where Loki keeps its data; matches the services.loki.dataDir default.
   lokiDataDir = "/var/lib/loki";
 
-  # The log server runs on herta. Push to its ddns hostname, which is
-  # reachable from the lab LAN, incus containers and wireguard peers.
-  defaultPushUrl = "http://loki.herta.arvinderd.com:3100/loki/api/v1/push";
+  # Hosts registered by `just wg-host` (see lib/wireguard.nix). The log server
+  # runs on herta; when it is in the mesh, alloy pushes to its wireguard
+  # address instead of the public ddns hostname, so logs never leave the lab
+  # over the internet. Entries store only the last octet of the /32.
+  wg_servers = builtins.fromJSON (builtins.readFile ./wg_servers.json);
+  herta_mesh = lib.findFirst (entry: entry.host == "herta") null wg_servers;
+
+  # The log server runs on herta. Push over the wireguard mesh when herta is
+  # registered there; otherwise fall back to its ddns hostname, which is
+  # reachable from the lab LAN and incus containers.
+  defaultPushUrl = "http://10.130.1.1:3100/loki/api/v1/push";
 
   # Grafana is served under <host>.arvinderd.com; ddns creates a wildcard
   # record for every host, so grafana.herta.arvinderd.com resolves
@@ -51,6 +59,11 @@ in
 
   config = lib.mkMerge [
     (lib.mkIf cfg.server.enable {
+      custom.wireguard.provides = {
+        "loki" = {
+          peers = builtins.map (peer: peer.host) (builtins.fromJSON (builtins.readFile ./wg_servers.json));
+        };
+      };
       services.loki = {
         enable = true;
         # Single-node configuration, based on Loki's local-config
@@ -199,6 +212,7 @@ in
 
     (lib.mkIf cfg.client.enable {
       services.alloy.enable = true;
+      custom.wireguard.requires = [ "loki" ];
 
       environment.etc."alloy/config.alloy".text = ''
         // Ship this host's journal to the central Loki server.

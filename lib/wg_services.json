@@ -1,1 +1,9 @@
-{}
+[
+    {
+        "address": 1,
+        "host": "herta",
+        "port": 51821,
+        "publicKey": "/VDTN4MGZHul6tZrm+QKQfvySVtNQczUCy8++sejqjg=",
+        "service": "loki"
+    }
+]

@@ -96,6 +96,235 @@ add_incus_container HOST:
         agenix -r
     fi
 
+    # Join the new container to the wireguard mesh (mandatory: lib/wireguard.nix
+    # asserts every host has an entry). Guarded so re-running this recipe on an
+    # existing container is a no-op.
+    if ! grep -Eq "\"host\"[[:space:]]*:[[:space:]]*\"{{ HOST }}\"" lib/wg_servers.json; then
+        just wg-host {{ HOST }}
+    fi
+
+# Register a wireguard service on a host:
+# - generates a keypair with `wg` (wireguard-tools, from the devshell)
+# - appends { service, host, publicKey } to lib/wg_services.json
+# - encrypts the private key with agenix for this machine (bender) and the
+#   target host, stored at secrets/wireguard/<service>.age
+# - registers the secret in secrets/secrets.nix and checks the recipients
+# lib/wireguard.nix picks the entry up on the next build of that host and
+# brings up a wg-<service> interface with the decrypted private key. Run
+# this inside `nix develop` (needs wg + agenix). Service names are capped
+# at 12 characters so the wg-<service> interface fits in 15 (IFNAMSIZ).
+# Usage: just wg-add <service> <host>
+wg-add SERVICE HOST:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # just parameters arrive via interpolation, not as shell variables.
+    SERVICE='{{ SERVICE }}'
+    HOST='{{ HOST }}'
+
+    err() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; }
+    log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+
+    if [[ ${#SERVICE} -gt 12 ]]; then
+        err "'$SERVICE' is too long: the wg-$SERVICE interface must fit in 15 characters"
+        exit 1
+    fi
+    if grep -Eq "\"service\"[[:space:]]*:[[:space:]]*\"$SERVICE\"" lib/wg_services.json; then
+        err "'$SERVICE' is already registered in lib/wg_services.json"
+        exit 1
+    fi
+
+    # Recipients for the private key, both read from secrets/secrets.nix:
+    # this machine (so the key stays manageable from here) and the target
+    # host (so its agenix module can decrypt the key at activation).
+    BENDER_KEY=$(grep -E '^  bender = ' secrets/secrets.nix | grep -oE 'ssh-[A-Za-z0-9+/=]+')
+    HOST_KEY=$(grep -E "^  ${HOST} = " secrets/secrets.nix | grep -oE 'ssh-[A-Za-z0-9+/=]+' || true)
+    if [[ -z "$HOST_KEY" ]]; then
+        err "'$HOST' has no key in secrets/secrets.nix; add the host first (e.g. 'just add_incus_container $HOST')"
+        exit 1
+    fi
+
+    # Generate the keypair.
+    log "generating wireguard keypair for $SERVICE on $HOST"
+    WG_PRIVATE=$(wg genkey)
+    WG_PUBLIC=$(printf '%s' "$WG_PRIVATE" | wg pubkey)
+
+    ADDRESS=$(WG_FILE="$PWD/lib/wg_services.json" nix eval --impure --raw --expr '
+        let
+            raw = builtins.fromJSON (builtins.readFile (builtins.getEnv "WG_FILE"));
+            servers = if builtins.typeOf raw == "list" then raw else [ ];
+            # NB: no builtins.foldl in here; its apostrophe would end the
+            # single-quoted shell string. Sort and take the last octet.
+            sorted = builtins.sort (a: b: a < b) (map (e: builtins.floor (e.address / 1)) servers);
+        in toString (if sorted == [ ] then 1 else builtins.elemAt sorted (builtins.length sorted - 1) + 1)
+    ')
+    PORT=$(WG_FILE="$PWD/lib/wg_services.json" nix eval --impure --raw --expr '
+        let
+            raw = builtins.fromJSON (builtins.readFile (builtins.getEnv "WG_FILE"));
+            servers = if builtins.typeOf raw == "list" then raw else [ ];
+            # NB: no builtins.foldl in here; its apostrophe would end the
+            # single-quoted shell string. Sort and take the last octet.
+            sorted = builtins.sort (a: b: a < b) (map (e: builtins.floor (e.port / 1)) servers);
+        in toString ((if sorted == [ ] then 1 else builtins.elemAt sorted (builtins.length sorted - 1)) + 51820)
+    ')
+    log "assigned 10.130.1.$ADDRESS/32 to $HOST"
+
+    # Register the public key in lib/wg_services.json. jq isn't in the
+    # devshell, so the JSON list is edited with nix itself; --impure lets the
+    # expression read the values from the environment.
+    WG_SERVICE="$SERVICE" WG_HOST="$HOST" WG_PUBLIC="$WG_PUBLIC" WG_ADDRESS="$ADDRESS" WG_PORT="$PORT" WG_FILE="$PWD/lib/wg_services.json" \
+        nix eval --impure --raw --expr '
+            let
+                raw = builtins.fromJSON (builtins.readFile (builtins.getEnv "WG_FILE"));
+                services = if builtins.typeOf raw == "list" then raw else [ ];
+                entry = {
+                    service = builtins.getEnv "WG_SERVICE";
+                    host = builtins.getEnv "WG_HOST";
+                    publicKey = builtins.getEnv "WG_PUBLIC";
+                    address = builtins.fromJSON (builtins.getEnv "WG_ADDRESS");
+                    port = builtins.fromJSON (builtins.getEnv "WG_PORT");
+                };
+            in builtins.toJSON (services ++ [ entry ])
+        ' > lib/wg_services.json.tmp
+    # pretty-print (python3 is in the devshell; jq isn't)
+    python3 -m json.tool lib/wg_services.json.tmp > lib/wg_services.json
+    rm lib/wg_services.json.tmp
+    log "registered $SERVICE in lib/wg_services.json"
+
+    # Register the secret so agenix knows its recipients. No full `agenix -r`
+    # rekey is needed: -e below encrypts directly with the current keys, and
+    # a rekey would needlessly rewrite every other .age file.
+    if ! grep -q "\"wireguard/$SERVICE.age\"" secrets/secrets.nix; then
+        awk -i inplace -v service="$SERVICE" -v host="$HOST" '
+            /^}$/ && !inserted {
+                printf "  \"wireguard/%s.age\".publicKeys = [\n    bender\n    %s\n  ];\n", service, host
+                inserted = 1
+            }
+            { print }
+        ' secrets/secrets.nix
+        log "registered wireguard/$SERVICE.age in secrets/secrets.nix"
+    fi
+
+    # Encrypt the private key for the recipients in secrets/secrets.nix.
+    # Piped stdin replaces the secret (agenix >= 0.15), so no editor needed.
+    # agenix resolves FILE relative to the rules file's directory, hence the
+    # wireguard/ prefix instead of secrets/wireguard/.
+    mkdir -p secrets/wireguard
+    AGENIX_RULES=secrets/secrets.nix agenix -e "wireguard/$SERVICE.age" <<<"$WG_PRIVATE"
+    log "encrypted the private key to secrets/wireguard/$SERVICE.age"
+
+    # Sanity check: every secret's recipients match secrets/secrets.nix.
+    AGENIX_RULES=secrets/secrets.nix agenix -c
+
+    log "done. Rebuild $HOST (just deploy $HOST, or just build_image $HOST for LXC) to bring up wg-$SERVICE"
+
+# Register a host in the wireguard mesh:
+# - generates a keypair with `wg` (wireguard-tools, from the devshell)
+# - assigns the next free /32 on 10.130.0.0/24 and appends
+#   { host, publicKey, address } to lib/wg_servers.json
+# - encrypts the private key with agenix for this machine (bender) and the
+#   host, stored at secrets/wireguard/<host>.age
+# - registers the secret in secrets/secrets.nix and checks the recipients
+# lib/wireguard.nix picks the entry up on the next build: the host gets a wg0
+# interface peering with every other registered host over its ddns hostname.
+# Every host must be registered (the mesh is mandatory); `add_incus_container`
+# runs this for new containers automatically. Run inside `nix develop`
+# (needs wg + agenix).
+# Usage: just wg-host <host>
+wg-host HOST:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    # just parameters arrive via interpolation, not as shell variables.
+    HOST='{{ HOST }}'
+
+    err() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; }
+    log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+
+    if grep -Eq "\"host\"[[:space:]]*:[[:space:]]*\"$HOST\"" lib/wg_servers.json; then
+        err "'$HOST' is already registered in lib/wg_servers.json"
+        exit 1
+    fi
+    if [[ ! -d "$HOST" ]]; then
+        err "'$HOST' has no host directory in this repository"
+        exit 1
+    fi
+
+    # Recipients for the private key, both read from secrets/secrets.nix:
+    # this machine (so the key stays manageable from here) and the host (so
+    # its agenix module can decrypt the key at activation).
+    BENDER_KEY=$(grep -E '^  bender = ' secrets/secrets.nix | grep -oE 'ssh-[A-Za-z0-9+/=]+')
+    HOST_KEY=$(grep -E "^  ${HOST} = " secrets/secrets.nix | grep -oE 'ssh-[A-Za-z0-9+/=]+' || true)
+    if [[ -z "$HOST_KEY" ]]; then
+        err "'$HOST' has no key in secrets/secrets.nix; add the host first (e.g. 'just add_incus_container $HOST')"
+        exit 1
+    fi
+
+    # Generate the keypair.
+    log "generating wireguard keypair for $HOST"
+    WG_PRIVATE=$(wg genkey)
+    WG_PUBLIC=$(printf '%s' "$WG_PRIVATE" | wg pubkey)
+
+    # Assign the next free address on the mesh subnet (10.130.0.0/24): the
+    # highest octet already in use, plus one. jq isn't in the devshell, so
+    # the JSON list is edited with nix itself; --impure lets the expression
+    # read the values from the environment.
+    ADDRESS=$(WG_FILE="$PWD/lib/wg_servers.json" nix eval --impure --raw --expr '
+        let
+            raw = builtins.fromJSON (builtins.readFile (builtins.getEnv "WG_FILE"));
+            servers = if builtins.typeOf raw == "list" then raw else [ ];
+            # NB: no builtins.foldl in here; its apostrophe would end the
+            # single-quoted shell string. Sort and take the last octet.
+            sorted = builtins.sort (a: b: a < b) (map (e: builtins.floor (e.address / 1)) servers);
+        in toString (if sorted == [ ] then 1 else builtins.elemAt sorted (builtins.length sorted - 1) + 1)
+    ')
+    log "assigned 10.130.0.$ADDRESS/32 to $HOST"
+
+    WG_HOST="$HOST" WG_PUBLIC="$WG_PUBLIC" WG_ADDRESS="$ADDRESS" WG_FILE="$PWD/lib/wg_servers.json" \
+        nix eval --impure --raw --expr '
+            let
+                raw = builtins.fromJSON (builtins.readFile (builtins.getEnv "WG_FILE"));
+                servers = if builtins.typeOf raw == "list" then raw else [ ];
+                entry = {
+                    host = builtins.getEnv "WG_HOST";
+                    publicKey = builtins.getEnv "WG_PUBLIC";
+                    # WG_ADDRESS arrives as a string; fromJSON turns it into a number.
+                    address = builtins.fromJSON (builtins.getEnv "WG_ADDRESS");
+                };
+            in builtins.toJSON (servers ++ [ entry ])
+        ' > lib/wg_servers.json.tmp
+    # pretty-print (python3 is in the devshell; jq isn't)
+    python3 -m json.tool lib/wg_servers.json.tmp > lib/wg_servers.json
+    rm lib/wg_servers.json.tmp
+    log "registered $HOST in lib/wg_servers.json"
+
+    # Register the secret so agenix knows its recipients. No full `agenix -r`
+    # rekey is needed: -e below encrypts directly with the current keys, and
+    # a rekey would needlessly rewrite every other .age file.
+    if ! grep -q "\"wireguard/$HOST.age\"" secrets/secrets.nix; then
+        awk -i inplace -v host="$HOST" '
+            /^}$/ && !inserted {
+                printf "  \"wireguard/%s.age\".publicKeys = [\n    bender\n    %s\n  ];\n", host, host
+                inserted = 1
+            }
+            { print }
+        ' secrets/secrets.nix
+        log "registered wireguard/$HOST.age in secrets/secrets.nix"
+    fi
+
+    # Encrypt the private key for the recipients in secrets/secrets.nix.
+    # Piped stdin replaces the secret (agenix >= 0.15), so no editor needed.
+    # agenix resolves FILE relative to the rules file's directory, hence the
+    # wireguard/ prefix instead of secrets/wireguard/.
+    mkdir -p secrets/wireguard
+    AGENIX_RULES=secrets/secrets.nix agenix -e "wireguard/$HOST.age" <<<"$WG_PRIVATE"
+    log "encrypted the private key to secrets/wireguard/$HOST.age"
+
+    # Sanity check: every secret's recipients match secrets/secrets.nix.
+    AGENIX_RULES=secrets/secrets.nix agenix -c
+
+    log "done. Rebuild $HOST (just deploy $HOST, or just build_image $HOST for LXC) to bring up wg0"
+
 build_image HOST:
     #!/usr/bin/env bash
     set -euo pipefail

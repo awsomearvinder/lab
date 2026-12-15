@@ -84,6 +84,7 @@
     ];
     environment = {
       EULA = "TRUE";
+      SERVER_PORT = "25565";
       MAX_MEMORY = "10G";
       TZ = "America/Chicago";
       TYPE = "AUTO_CURSEFORGE";
@@ -99,6 +100,7 @@
       CF_FORCE_SYNCHRONIZE = "TRUE";
       VERSION = "1.20.1";
     };
+    extraOptions = [ "--network=host" ];
   };
   virtualisation.oci-containers.containers.better_mc = {
     autoStart = true;
@@ -112,6 +114,7 @@
     ];
     environment = {
       EULA = "TRUE";
+      SERVER_PORT = "25568";
       MAX_MEMORY = "10G";
       TZ = "America/Chicago";
       TYPE = "AUTO_CURSEFORGE";
@@ -128,6 +131,7 @@
 
       VERSION = "1.20.1";
     };
+    extraOptions = [ "--network=host" ];
   };
   age.secrets.CF_API_KEY.file = ../secrets/CF_API_KEY.age;
   age.secrets.CF_API_KEY.owner = "root";

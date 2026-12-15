@@ -274,6 +274,7 @@ in
         exit-address-family
         address-family ipv4 unicast
           neighbor 2a11:6c7:2001:cc00:3256:fff:fe20:8f18 activate
+          neighbor 2a11:6c7:2001:cc00:3256:fff:fe20:8f18 capability extended-nexthop
         exit-address-family
     '';
   };

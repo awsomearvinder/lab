@@ -202,9 +202,6 @@ in
         )
       );
 
-      networking.firewall.trustedInterfaces =
-        (builtins.map (service: "wg-${service.service}") host_services)
-        ++ [ host_netdev ];
       networking.nftables.enable = true;
       networking.firewall.extraReversePathFilterRules = ''
         iifname "wg*" accept

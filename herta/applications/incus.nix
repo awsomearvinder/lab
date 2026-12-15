@@ -27,6 +27,18 @@
       }
       header_up Host incus.herta.arvinderd.com
     }";
-  networking.firewall.trustedInterfaces = [ "default_network" ];
-  networking.firewall.allowedTCPPorts = [ 179 ];
+  networking.firewall.filterForward = true;
+  networking.firewall.extraForwardRules = ''
+    iifname "default_network" accept
+
+    oifname "default_network" accept
+  '';
+  networking.firewall.allowedTCPPorts = [
+    179
+    53
+  ];
+  networking.firewall.allowedUDPPorts = [
+    67
+    53
+  ];
 }

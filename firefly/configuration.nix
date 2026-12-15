@@ -27,6 +27,14 @@ in
   custom.ddns.enable = true;
 
   networking.hostName = "firefly";
+  networking.interfaces.eth0.ipv4.addresses = [
+    {
+      address = "10.120.3.7";
+      prefixLength = 24;
+    }
+  ];
+  networking.defaultGateway.address = "10.120.3.1";
+  networking.nameservers = [ "10.120.3.1" ];
 
   # Use a dedicated system user for Home Assistant.
   # (Removed homeassistant user/group definition as requested)
@@ -52,7 +60,7 @@ in
     config = {
       homeassistant = {
         external_url = "https://home.firefly.arvinderd.com";
-        internal_url = "http://10.120.3.184:8123";
+        internal_url = "http://10.120.3.7:8123";
       };
       frontend = {
         themes = "!include_dir_merge_named themes";

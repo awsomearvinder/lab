@@ -28,9 +28,12 @@
       # derivation-bump workflow runs `nix-update --flake` over every one and
       # opens a PR when a newer upstream release exists. Keep one derivation
       # per file (pkgs/<name>.nix) so nix-update's search-and-replace stays safe.
+      # Packages without a `version` attribute are skipped by
+      # `just update-derivations` (they track the nixpkgs pin, not upstream).
       packages.${system} = {
         hass-oidc-auth = import ./pkgs/hass-oidc-auth.nix { inherit pkgs; };
         pyscript = import ./pkgs/pyscript.nix { inherit pkgs; };
+        lxc-build-image = import ./pkgs/lxc-build-image.nix { inherit pkgs; };
       };
 
       devShells.${system}.default = pkgs.mkShell {

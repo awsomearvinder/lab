@@ -161,6 +161,13 @@ in
     enable = true;
     package = pkgs.caddy;
     acmeCA = "https://bronya.arvinderd.com/acme/ACME/directory";
+    extraConfig = ''
+      {
+        servers {
+          trusted_proxies static 10.120.3.1/24 10.120.0.101/32
+        }
+      }
+    '';
     virtualHosts."home.firefly.arvinderd.com" = {
       extraConfig = ''
         reverse_proxy localhost:8123 {

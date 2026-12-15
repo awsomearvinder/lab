@@ -9,6 +9,7 @@ let
     "video" = "video.seele";
     "shelf" = "shelf.anaxa";
     "books" = "books.anaxa";
+    "home" = "home.firefly";
   };
 in
 {

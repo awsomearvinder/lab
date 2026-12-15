@@ -60,8 +60,8 @@ in
     config = {
       mobile_app = { };
       homeassistant = {
-        external_url = "https://home.firefly.arvinderd.com";
-        internal_url = "http://10.120.3.7:8123";
+        external_url = "https://home.herta.arvinderd.com";
+        internal_url = "https://home.firefly.arvinderd.com";
       };
       frontend = {
         themes = "!include_dir_merge_named themes";

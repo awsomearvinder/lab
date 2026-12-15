@@ -124,7 +124,7 @@ in
   # <config>/pyscript (upstream pyscript loads every *.py in that folder) on
   # every Home Assistant start, so adding a script is just a commit + deploy.
   systemd.services.home-assistant.serviceConfig.ExecStartPre = [
-    "${pkgs.coreutils}/bin/ln -s ${./pyscript} /data/pyscript"
+    "${pkgs.coreutils}/bin/ln -sfn ${./pyscript} /data/pyscript"
   ];
 
   # Matter-over-Thread support for Home Assistant.

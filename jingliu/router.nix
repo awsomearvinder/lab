@@ -266,11 +266,13 @@ in
       }
     }
 
-    table ip HERTA_NAT {
+    table ip NAT {
       chain NAT {
         type nat hook postrouting priority srcnat; policy accept;
 
         ip saddr 10.120.3.0/24 oifname $WORLD masquerade
+        ip saddr 10.120.2.0/24 oifname $WORLD masquerade
+        ip saddr 10.120.0.0/24 oifname $WORLD masquerade
       }
     }
 

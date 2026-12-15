@@ -10,12 +10,18 @@ let
   lanUlaGateway = "fd8c:ac79:8818::1";
   lanGuaGateway = "2a11:6c7:2001:cc00::1";
 
+  physicalServerInterface = "vlan2-phys-serv";
+  physicalServerIpv4 = "10.120.2.1";
+  physicalServerCIDR = "24";
+  physicalServerUlaGateway = "fd8c:ac79:8818:2::1";
+  physicalServerGuaGateway = "2a11:6c7:2001:cc02::1";
+
   route64Gateway = "2a11:6c7:f03:163::1";
   route64Address = "2a11:6c7:f03:163::2";
 
   jingliuIp = "10.120.0.1";
-  hertaIp = "10.120.0.101";
-  hertaIpv6 = "2a11:6c7:2001:cc00:3256:fff:fe20:8f18";
+  hertaIp = "10.120.2.2";
+  hertaIpv6 = "2a11:6c7:2001:cc02:3256:fff:fe20:8f18";
 
   # We provbably want to be able to name these addresses somewhere.
   # Since these are actually stored in NixOS confs, we could probably import
@@ -38,6 +44,11 @@ in
     netdevConfig.Name = "vlan0-omada";
     netdevConfig.Kind = "vlan";
     vlanConfig.Id = 100;
+  };
+  systemd.network.netdevs.physical_server_vlan = {
+    vlanConfig.Id = 2;
+    netdevConfig.Name = "${physicalServerInterface}";
+    netdevConfig.Kind = "vlan";
   };
 
   systemd.network.networks."0-wan" = {
@@ -64,6 +75,7 @@ in
     networkConfig.DNS = "${jingliuIp}";
     networkConfig.VLAN = [
       config.systemd.network.netdevs.management_vlan.netdevConfig.Name
+      config.systemd.network.netdevs.physical_server_vlan.netdevConfig.Name
     ];
     ipv6Prefixes = [
       {
@@ -84,6 +96,20 @@ in
     # 1-100 is reserved.
     dhcpServerConfig.PoolSize = 99;
     dhcpPrefixDelegationConfig.SubnetId = 0;
+  };
+  systemd.network.networks."200-physical_server_vlan" = {
+    matchConfig.Name = "${physicalServerInterface}";
+    addresses = [
+      { Address = "${physicalServerIpv4}/${physicalServerCIDR}"; }
+      { Address = "${physicalServerUlaGateway}/64"; }
+      { Address = "${physicalServerGuaGateway}/64"; }
+    ];
+    networkConfig.DHCP = false;
+    networkConfig.DHCPServer = false;
+    networkConfig.IPv6AcceptRA = false;
+    networkConfig.ConfigureWithoutCarrier = true;
+    networkConfig.IPv6SendRA = false;
+    networkConfig.DNS = "${jingliuIp}";
   };
   systemd.network.networks."50-omada" = {
     matchConfig.Name = config.systemd.network.netdevs.management_vlan.netdevConfig.Name;
@@ -144,7 +170,7 @@ in
   networking.nftables.enable = true;
   networking.nftables.checkRuleset = true;
   networking.nftables.ruleset = ''
-    define INTERNAL = { "podman0", "${lanInterface}", "eno4" }
+    define INTERNAL = { "podman0", "${lanInterface}", "${physicalServerInterface}", "eno4" }
     define HERTA = "${hertaIpv6}"
     define HERTA_VMS = { 2a11:6c7:2001:cc01::/64 }
     define WORLD = { "${wanInterface}", "route64" }
@@ -263,19 +289,29 @@ in
       interface ${lanInterface}
         no ipv6 nd suppress-ra
         ipv6 nd prefix ${lanGuaGateway}/64
+        ipv6 nd ra-lifetime 1800
+        ipv6 nd ra-interval 60
         ipv6 nd mtu 1420
-        ipv6 nd rdnss ${lanUlaGateway}
+        ipv6 nd rdnss ${lanUlaGateway} 1800
+      interface ${physicalServerInterface}
+        no ipv6 nd suppress-ra
+        ipv6 nd prefix ${physicalServerGuaGateway}/64
+        ipv6 nd prefix ${physicalServerUlaGateway}/64
+        ipv6 nd ra-lifetime 1800
+        ipv6 nd ra-interval 60
+        ipv6 nd mtu 1420
+        ipv6 nd rdnss ${physicalServerUlaGateway} 1800
       router bgp 4261420343
         no bgp default ipv4-unicast
         bgp router-id ${jingliuIp}
-
+        neighbor ${hertaIpv6} capability extended-nexthop
         neighbor ${hertaIpv6} remote-as 4261420343
+
         address-family ipv6 unicast
           neighbor ${hertaIpv6} activate
         exit-address-family
         address-family ipv4 unicast
-          neighbor 2a11:6c7:2001:cc00:3256:fff:fe20:8f18 activate
-          neighbor 2a11:6c7:2001:cc00:3256:fff:fe20:8f18 capability extended-nexthop
+          neighbor ${hertaIpv6} activate
         exit-address-family
     '';
   };

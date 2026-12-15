@@ -34,10 +34,15 @@
   systemd.network.networks."10-lan" = {
     matchConfig.Name = "enp7s0";
     networkConfig.DHCP = false;
-    networkConfig.Address = "10.120.0.101/24";
+    addresses = [
+      {
+        Address = "10.120.2.2/24";
+      }
+    ];
+    networkConfig.Gateway = "10.120.2.1";
     networkConfig.DNS = "10.120.0.1";
-    networkConfig.Gateway = "10.120.0.1";
     networkConfig.IPv6PrivacyExtensions = false;
+    networkConfig.IPv6AcceptRA = true;
     linkConfig.RequiredFamilyForOnline = "both";
     linkConfig.RequiredForOnline = "yes"; # Options: "yes", "no", "degraded", or "routable"
   };

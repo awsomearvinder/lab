@@ -264,6 +264,7 @@ in
         no ipv6 nd suppress-ra
         ipv6 nd prefix ${lanGuaGateway}/64
         ipv6 nd mtu 1420
+        ipv6 nd rdnss ${lanUlaGateway}
       router bgp 4261420343
         no bgp default ipv4-unicast
         bgp router-id ${jingliuIp}
@@ -294,6 +295,7 @@ in
         bind_hosts = [
           # we block this using the fw, so we all good.
           "${jingliuIp}"
+          "${lanUlaGateway}"
         ];
         port = 53;
       };

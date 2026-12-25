@@ -16,12 +16,19 @@ let
   physicalServerUlaGateway = "fd8c:ac79:8818:2::1";
   physicalServerGuaGateway = "2a11:6c7:2001:cc02::1";
 
+  iotInterface = "vlan5-iot";
+  iotIpv4 = "10.120.5.1";
+  iotCIDR = "24";
+  iotUlaGateway = "fd8c:ac79:8818:5::1";
+  iotGuaGateway = "2a11:6c7:2001:cc05::1";
+
   route64Gateway = "2a11:6c7:f03:163::1";
   route64Address = "2a11:6c7:f03:163::2";
 
   jingliuIp = "10.120.0.1";
   hertaIp = "10.120.2.2";
   hertaIpv6 = "2a11:6c7:2001:cc02:3256:fff:fe20:8f18";
+  fireflyIpv6 = "2a11:6c7:2001:cc01:1266:6aff:fefd:4b8";
 
   # We provbably want to be able to name these addresses somewhere.
   # Since these are actually stored in NixOS confs, we could probably import
@@ -50,6 +57,11 @@ in
     netdevConfig.Name = "${physicalServerInterface}";
     netdevConfig.Kind = "vlan";
   };
+  systemd.network.netdevs.iot_vlan = {
+    vlanConfig.Id = 5;
+    netdevConfig.Name = "${iotInterface}";
+    netdevConfig.Kind = "vlan";
+  };
 
   systemd.network.networks."0-wan" = {
     matchConfig.Name = "${wanInterface}";
@@ -76,6 +88,7 @@ in
     networkConfig.VLAN = [
       config.systemd.network.netdevs.management_vlan.netdevConfig.Name
       config.systemd.network.netdevs.physical_server_vlan.netdevConfig.Name
+      config.systemd.network.netdevs.iot_vlan.netdevConfig.Name
     ];
     ipv6Prefixes = [
       {
@@ -109,6 +122,24 @@ in
     networkConfig.IPv6AcceptRA = false;
     networkConfig.ConfigureWithoutCarrier = true;
     networkConfig.IPv6SendRA = false;
+    networkConfig.DNS = "${jingliuIp}";
+  };
+  systemd.network.networks."300-IoT_vlan" = {
+    matchConfig.Name = "${iotInterface}";
+    addresses = [
+      { Address = "${iotIpv4}/${iotCIDR}"; }
+      { Address = "${iotUlaGateway}/64"; }
+      { Address = "${iotGuaGateway}/64"; }
+    ];
+    networkConfig.DHCP = false;
+    networkConfig.DHCPServer = true;
+    networkConfig.IPv6AcceptRA = true;
+    networkConfig.IPv6SendRA = false;
+    networkConfig.ConfigureWithoutCarrier = true;
+    ipv6AcceptRAConfig = {
+      UseGateway = false;
+      UseAutonomousPrefix = false;
+    };
     networkConfig.DNS = "${jingliuIp}";
   };
   systemd.network.networks."50-omada" = {
@@ -196,6 +227,8 @@ in
             ct state invalid counter log prefix "INVALID: " level warn drop
             iifname $INTERNAL oifname $WORLD counter accept
             iifname $INTERNAL ip6 daddr $HERTA_VMS counter accept
+
+            ip6 saddr ${fireflyIpv6} oifname ${iotInterface} counter accept
             ip6 daddr $HERTA counter accept
             meta l4proto ipv6-icmp counter accept
         }
@@ -215,6 +248,7 @@ in
             # DNS
             iifname $INTERNAL tcp dport { 53 } accept
             iifname $INTERNAL udp dport { 53 } accept
+            udp dport mdns accept
 
             meta l4proto ipv6-icmp accept
             ct state established,related accept
@@ -303,6 +337,14 @@ in
         ipv6 nd ra-interval 60
         ipv6 nd mtu 1420
         ipv6 nd rdnss ${physicalServerUlaGateway} 1800
+      interface ${iotInterface}
+        no ipv6 nd suppress-ra
+        ipv6 nd prefix ${iotGuaGateway}/64
+        ipv6 nd prefix ${iotUlaGateway}/64
+        ipv6 nd ra-lifetime 1800
+        ipv6 nd ra-interval 60
+        ipv6 nd mtu 1420
+        ipv6 nd rdnss ${iotUlaGateway} 1800
       router bgp 4261420343
         no bgp default ipv4-unicast
         bgp router-id ${jingliuIp}
@@ -317,6 +359,31 @@ in
         exit-address-family
     '';
   };
+  # Setup a reflector for matter devices on the iot network and physical server network.
+  # This is going to be useful for firefly.
+  services.avahi = {
+    enable = true;
+
+    settings = {
+      reflector.enable-reflector = true;
+
+      server.allow-interfaces = [
+        "${iotInterface}"
+        "${physicalServerInterface}"
+      ];
+
+      server.use-ipv4 = true;
+      server.use-ipv6 = true;
+    };
+  };
+
+  # systemd-resolved also runs an mDNS stack by default (it binds UDP 5353 and
+  # answers .local queries itself). Two competing stacks make discovery
+  # unreliable -- avahi-daemon even warns about it at startup -- and resolved
+  # does not reflect across interfaces, so it would silently swallow the very
+  # queries the reflector needs to relay. Turn it off here so avahi is the
+  # single mDNS responder on this host.
+  services.resolved.settings.Resolve.MulticastDNS = false;
   services.adguardhome = {
     enable = true;
     host = "127.0.0.1";

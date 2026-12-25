@@ -64,7 +64,7 @@
     networkConfig.IPv6PrivacyExtensions = false;
     networkConfig.IPv6AcceptRA = true;
     linkConfig.RequiredFamilyForOnline = "both";
-    linkConfig.RequiredForOnline = "yes"; # Options: "yes", "no", "degraded", or "routable"
+    linkConfig.RequiredForOnline = "routable"; # Options: "yes", "no", "degraded", or "routable"
   };
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;

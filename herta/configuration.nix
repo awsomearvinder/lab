@@ -22,6 +22,26 @@
 
   # Central log server: Loki + Grafana.
   custom.logging.server.enable = true;
+  custom.logging.server.address =
+    let
+      services = builtins.fromJSON (builtins.readFile ../lib/wg_services.json);
+      service = (
+        lib.lists.findFirst (
+          service: service.service == "loki" && service.host == config.networking.hostName
+        ) null services
+      );
+    in
+    "10.130.1.${toString service.address}";
+  custom.wireguard.provides =
+    let
+      wireguard_servers = builtins.fromJSON (builtins.readFile ../lib/wg_servers.json);
+    in
+    {
+      "loki" = {
+        # let all my hosts write to loki.
+        peers = builtins.map (peer: peer.host) wireguard_servers;
+      };
+    };
 
   nix.settings.trusted-users = [
     "root"

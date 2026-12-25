@@ -35,6 +35,14 @@ in
           as a duration string (e.g. "720h" for 30 days).
         '';
       };
+
+      address = lib.mkOption {
+        type = lib.types.str;
+        default = "127.0.0.1";
+        description = ''
+          What address to listen on for messages.
+        '';
+      };
     };
 
     client = {
@@ -73,13 +81,15 @@ in
 
           server = {
             http_listen_port = 3100;
+            http_listen_address = cfg.server.address;
+            grpc_listen_address = cfg.server.address;
             grpc_listen_port = 9096;
             log_level = "info";
             grpc_server_max_concurrent_streams = 1000;
           };
 
           common = {
-            instance_addr = "127.0.0.1";
+            instance_addr = "${cfg.server.address}";
             path_prefix = lokiDataDir;
             storage = {
               filesystem = {
@@ -130,12 +140,12 @@ in
           pattern_ingester = {
             enabled = true;
             metric_aggregation = {
-              loki_address = "localhost:3100";
+              loki_address = "${cfg.server.address}:3100";
             };
           };
 
           ruler = {
-            alertmanager_url = "http://localhost:9093";
+            alertmanager_url = "http://${cfg.server.address}:9093";
           };
 
           frontend = {
@@ -181,7 +191,7 @@ in
                 name = "Loki";
                 type = "loki";
                 access = "proxy";
-                url = "http://localhost:3100";
+                url = "http://${cfg.server.address}:3100";
                 isDefault = true;
               }
             ];

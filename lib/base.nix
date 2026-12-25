@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 {
   imports = [
     ./ddns.nix
@@ -20,6 +20,9 @@
     ./root_ca.crt
   ];
 
+  networking.useDHCP = false;
+  networking.useNetworkd = lib.mkIf config.boot.isContainer (lib.mkDefault true);
+  networking.defaultGateway.interface = lib.mkIf config.boot.isContainer (lib.mkDefault "eth0");
   # Open ssh in the firewall.
   networking.firewall.allowedTCPPorts = [ 22 ];
 }

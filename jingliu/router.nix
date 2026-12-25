@@ -270,6 +270,7 @@ in
             iifname $INTERNAL oifname "podman0" counter accept
             ip daddr ${hertaIp} accept
             ip daddr 10.120.3.0/24 accept
+            ip daddr 10.120.2.0/24 accept
 
             iifname "${config.systemd.network.netdevs.management_vlan.netdevConfig.Name}" ip daddr ${omadaController} counter accept
             meta l4proto icmp accept

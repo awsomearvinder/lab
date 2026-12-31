@@ -515,12 +515,13 @@ deploy_tf:
 update-derivations:
     #!/usr/bin/env bash
     set -euo pipefail
-    attrs=$(nix eval .#packages.x86_64-linux \
-        --apply 'ps: builtins.concatStringsSep " " (
+    attrs=$(nix eval --raw .#packages.x86_64-linux \
+        --apply 'ps: builtins.concatStringsSep "\n" (
             builtins.filter (a: builtins.hasAttr "version" ps.${a}) (builtins.attrNames ps)
         )')
-    for attr in $attrs; do
-        echo ">> $attr"
-        nix run nixpkgs#nix-update -- "$attr" --flake \
-            || echo "warning: nix-update failed for $attr" >&2
-    done
+    if [[ -n "$attrs" ]]; then
+        while IFS= read -r attr; do
+            echo ">> $attr"
+            nix run nixpkgs#nix-update -- "$attr" --flake
+        done <<< "$attrs"
+    fi
